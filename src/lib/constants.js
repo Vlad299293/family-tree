@@ -7,7 +7,22 @@ export const GAP = 56; // зазор между соседями
 export const MIN_K = 0.15;
 export const MAX_K = 2.5;
 
-export const heightOf = (p) => (p.photo ? H_PHOTO : H_PLAIN);
+export const DATE_H = 18; // высота строки с датами под именем
+
+export const hasDates = (p) => !!(p.birth || p.death);
+export const heightOf = (p) => (p.photo ? H_PHOTO : H_PLAIN) + (hasDates(p) ? DATE_H : 0);
+
+// "1950-03-12" → "12.03.1950"
+export function fmtDate(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+  return m ? `${m[3]}.${m[2]}.${m[1]}` : iso || "";
+}
+
+// Строка под именем: «рождение – смерть», а если смерти нет — только рождение.
+export function lifespan(p) {
+  if (!p.death) return fmtDate(p.birth);
+  return `${p.birth ? fmtDate(p.birth) : "?"} – ${fmtDate(p.death)}`;
+}
 
 // Пары контрастных цветов для градиента по краям карточки (выбор стабилен для каждого человека)
 export const PAIRS = [

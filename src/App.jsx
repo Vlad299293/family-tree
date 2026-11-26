@@ -3,6 +3,7 @@ import { Button, Glass, Slider } from "glisse";
 import Stars from "./components/Stars.jsx";
 import Card from "./components/Card.jsx";
 import Editor from "./components/Editor.jsx";
+import Flow from "./components/Flow.jsx";
 import { api } from "./api/index.js";
 import { W, MIN_K, MAX_K, clamp, heightOf, uid } from "./lib/constants.js";
 import { wouldCycle, placeNew, diffState } from "./lib/graph.js";
@@ -39,6 +40,9 @@ export default function App() {
   peopleRef.current = people;
   const linksRef = useRef(links);
   linksRef.current = links;
+  const linkDragRef = useRef(null);
+  linkDragRef.current = linkDrag;
+  const tubes = useRef(new Map()); // key связи → <path> «трубки», которой управляет Flow
 
   const say = useCallback((m) => {
     setToast(m);
@@ -199,7 +203,7 @@ export default function App() {
   };
 
   const onCardMove = (e, p) => {
-    if (linkDrag) return;
+    if (linkDragRef.current) return;
     const b = e.currentTarget.getBoundingClientRect();
     const f = (e.clientY - b.top) / b.height;
     const zone = f < 0.38 ? "top" : f > 0.62 ? "bottom" : null;
@@ -215,7 +219,7 @@ export default function App() {
     const r = vp.current.getBoundingClientRect();
     const v = viewRef.current;
     const center = { x: (r.width / 2 - v.x) / v.k - W / 2, y: (r.height / 2 - v.y) / v.k - 100 };
-    const fields = { name: form.name, birth: form.birth, desc: form.desc, photo: form.photo };
+    const fields = { name: form.name, birth: form.birth, death: form.death, desc: form.desc, photo: form.photo };
     if (isNew) ps.push({ id, ...fields, x: 0, y: 0 });
     else ps = ps.map((p) => (p.id === id ? { ...p, ...fields } : p));
     ls = ls.filter((l) => l.p !== id && l.c !== id);
@@ -224,7 +228,7 @@ export default function App() {
     const resolve = (it) => {
       if (it.id) return it.id;
       const nid = uid();
-      ps.push({ id: nid, name: it.name, birth: "", desc: "", photo: null, x: 0, y: 0 });
+      ps.push({ id: nid, name: it.name, birth: "", death: "", desc: "", photo: null, x: 0, y: 0 });
       created.push(nid);
       return nid;
     };
@@ -291,6 +295,7 @@ export default function App() {
   return (
     <div className="app">
       <Stars view={view} />
+      <Flow peopleRef={peopleRef} linksRef={linksRef} viewRef={viewRef} tubes={tubes} />
 
       <div ref={vp} className={"viewport" + (pan ? " panning" : "") + (linkDrag ? " linking" : "")} onPointerDown={onBgDown}>
         <div
@@ -305,7 +310,7 @@ export default function App() {
               const sel = selLink === key;
               return (
                 <g key={key}>
-                  <path d={path} className={"ln" + (sel ? " sel" : "")} />
+                  <path ref={(el) => (el ? tubes.current.set(key, el) : tubes.current.delete(key))} className={"ln" + (sel ? " sel" : "")} />
                   <path
                     d={path}
                     className="hit"

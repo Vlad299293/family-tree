@@ -62,7 +62,7 @@ export default function Picker({ label, hint, value, onChange, people, exclude }
               <button type="button" key={p.id} onMouseDown={(e) => e.preventDefault()} onClick={() => add({ id: p.id })}>
                 {p.photo ? <img src={p.photo} alt="" /> : <span className="dot" />}
                 <span>{p.name}</span>
-                <small>{p.birth ? p.birth.slice(0, 4) : ""}</small>
+                <small>{p.birth ? p.birth.slice(0, 4) + (p.death ? "–" + p.death.slice(0, 4) : "") : ""}</small>
               </button>
             ))}
             {!exact && (

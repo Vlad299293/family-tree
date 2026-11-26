@@ -31,7 +31,11 @@ export default function Stars({ view }) {
     resize();
     window.addEventListener("resize", resize);
 
+    let lastT = 0;
     const draw = (t) => {
+      raf = requestAnimationFrame(draw);
+      if (t - lastT < 32) return; // ~30 кадров/с: мерцанию хватает, а фон реже перерисовывает стеклянные панели
+      lastT = t;
       ctx.clearRect(0, 0, w, h);
       const v = viewRef.current;
       ctx.fillStyle = "#fff";
@@ -48,7 +52,6 @@ export default function Stars({ view }) {
       }
       ctx.globalAlpha = 1;
       ctx.shadowBlur = 0;
-      raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
     return () => {

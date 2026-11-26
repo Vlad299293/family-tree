@@ -7,6 +7,7 @@ export default function Editor({ person, people, parents0, children0, onSave, on
   const isNew = !person;
   const [name, setName] = useState(person?.name || "");
   const [birth, setBirth] = useState(person?.birth || "");
+  const [death, setDeath] = useState(person?.death || "");
   const [desc, setDesc] = useState(person?.desc || "");
   const [photo, setPhoto] = useState(person?.photo || null);
   const [parents, setParents] = useState(parents0);
@@ -38,6 +39,7 @@ export default function Editor({ person, people, parents0, children0, onSave, on
     }
   };
 
+  const badDates = !!(birth && death && death < birth);
   const selfId = person?.id;
   const exParents = new Set([selfId, ...children.filter((c) => c.id).map((c) => c.id)]);
   const exChildren = new Set([selfId, ...parents.filter((c) => c.id).map((c) => c.id)]);
@@ -82,6 +84,16 @@ export default function Editor({ person, people, parents0, children0, onSave, on
           <Input type="date" value={birth} onValueChange={setBirth} max="9999-12-31" />
         </div>
 
+        <div className="field">
+          <label>Дата смерти</label>
+          <Input type="date" value={death} onValueChange={setDeath} min={birth || undefined} max="9999-12-31" />
+          {badDates ? (
+            <small className="warn">Дата смерти раньше даты рождения</small>
+          ) : (
+            <small className="hintline">Необязательно. Если не указана — на карточке только дата рождения.</small>
+          )}
+        </div>
+
         <Picker label="Родители" hint="Начните вводить ФИО" value={parents} onChange={setParents} people={people} exclude={exParents} />
         <Picker label="Дети" hint="Начните вводить ФИО" value={children} onChange={setChildren} people={people} exclude={exChildren} />
 
@@ -104,7 +116,7 @@ export default function Editor({ person, people, parents0, children0, onSave, on
           ))}
         <span style={{ flex: 1 }} />
         <Button onClick={onClose}>Отмена</Button>
-        <Button variant="filled" disabled={!name.trim() || busy} onClick={() => onSave({ name: name.trim(), birth, desc, photo, parents, children })}>
+        <Button variant="filled" disabled={!name.trim() || busy || badDates} onClick={() => onSave({ name: name.trim(), birth, death, desc, photo, parents, children })}>
           Сохранить
         </Button>
       </div>

@@ -48,7 +48,7 @@ export function placeNew(ps, ls, id, fallback, unplaced = new Set()) {
 export function diffState(oldPs, newPs, oldLs, newLs) {
   const oldById = new Map(oldPs.map((p) => [p.id, p]));
   const newIds = new Set(newPs.map((p) => p.id));
-  const keys = ["name", "birth", "desc", "photo", "x", "y"];
+  const keys = ["name", "birth", "death", "desc", "photo", "x", "y"];
   const upsertPeople = newPs.filter((p) => {
     const o = oldById.get(p.id);
     return !o || keys.some((k) => o[k] !== p[k]);

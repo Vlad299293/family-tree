@@ -2,9 +2,9 @@
 // Локальная база данных на встроенном SQLite (node:sqlite) — без внешних зависимостей и нативных модулей.
 const { DatabaseSync } = require("node:sqlite");
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
-const LIMITS = { name: 200, birth: 10, desc: 5000, photo: 200 };
+const LIMITS = { name: 200, birth: 10, death: 10, desc: 5000, photo: 200 };
 
 class TreeError extends Error {
   constructor(code, message) {
@@ -26,7 +26,7 @@ function openDb(file) {
   const db = new DatabaseSync(file);
   db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
 
-  const version = db.prepare("PRAGMA user_version").get().user_version;
+  let version = db.prepare("PRAGMA user_version").get().user_version;
   if (version < 1) {
     db.exec(`
       CREATE TABLE IF NOT EXISTS people (
@@ -46,18 +46,26 @@ function openDb(file) {
         CHECK (parent_id <> child_id)
       );
       CREATE INDEX IF NOT EXISTS idx_relations_child ON relations(child_id);
+      PRAGMA user_version = 1;
+    `);
+    version = 1;
+  }
+  if (version < 2) {
+    // v2: дата смерти. Старые базы (v1) получают пустое значение у всех людей.
+    db.exec(`
+      ALTER TABLE people ADD COLUMN death_date TEXT NOT NULL DEFAULT '';
       PRAGMA user_version = ${SCHEMA_VERSION};
     `);
   }
 
   const q = {
-    people: db.prepare("SELECT id, full_name, birth_date, description, photo, x, y FROM people ORDER BY created_at, rowid"),
+    people: db.prepare("SELECT id, full_name, birth_date, death_date, description, photo, x, y FROM people ORDER BY created_at, rowid"),
     links: db.prepare("SELECT parent_id, child_id FROM relations ORDER BY rowid"),
     upsert: db.prepare(`
-      INSERT INTO people (id, full_name, birth_date, description, photo, x, y)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO people (id, full_name, birth_date, death_date, description, photo, x, y)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
-        full_name = excluded.full_name, birth_date = excluded.birth_date,
+        full_name = excluded.full_name, birth_date = excluded.birth_date, death_date = excluded.death_date,
         description = excluded.description, photo = excluded.photo,
         x = excluded.x, y = excluded.y`),
     move: db.prepare("UPDATE people SET x = ?, y = ? WHERE id = ?"),
@@ -95,6 +103,7 @@ function openDb(file) {
         id: r.id,
         name: r.full_name,
         birth: r.birth_date,
+        death: r.death_date,
         desc: r.description,
         photo: r.photo || null,
         x: r.x,
@@ -117,6 +126,7 @@ function openDb(file) {
             String(p.id),
             name,
             clean(p.birth, LIMITS.birth),
+            clean(p.death, LIMITS.death),
             clean(p.desc, LIMITS.desc),
             p.photo ? clean(p.photo, LIMITS.photo) : null,
             num(p.x),

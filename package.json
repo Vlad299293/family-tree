@@ -1,7 +1,7 @@
 {
   "name": "family-tree",
   "productName": "Родовое дерево",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Родовое дерево: локальное приложение для составления семейного древа",
   "private": true,
   "type": "module",

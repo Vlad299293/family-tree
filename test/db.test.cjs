@@ -8,7 +8,7 @@ const { openDb } = require("../electron/db.cjs");
 const photos = require("../electron/photos.cjs");
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "ft-"));
-const person = (id, name, extra = {}) => ({ id, name, birth: "", desc: "", photo: null, x: 0, y: 0, ...extra });
+const person = (id, name, extra = {}) => ({ id, name, birth: "", death: "", desc: "", photo: null, x: 0, y: 0, ...extra });
 
 test("создание людей и связей, чтение обратно", () => {
   const db = openDb(path.join(tmp(), "t.db"));
@@ -18,7 +18,7 @@ test("создание людей и связей, чтение обратно",
   });
   const { people, links } = db.load();
   assert.equal(people.length, 2);
-  assert.deepEqual(people[0], { id: "a", name: "Иванов Пётр", birth: "1950-01-02", desc: "дед", photo: null, x: 10, y: 20 });
+  assert.deepEqual(people[0], { id: "a", name: "Иванов Пётр", birth: "1950-01-02", death: "", desc: "дед", photo: null, x: 10, y: 20 });
   assert.deepEqual(links, [{ p: "a", c: "b" }]);
 });
 
@@ -106,4 +106,31 @@ test("фото: сохранение, проверка формата, очис�
   assert.equal(photos.cleanup(dir, new Set([name])), 1);
   assert.ok(!fs.existsSync(path.join(dir, orphan)));
   assert.ok(fs.existsSync(path.join(dir, name)));
+});
+
+test("дата смерти сохраняется, меняется и очищается", () => {
+  const db = openDb(path.join(tmp(), "t.db"));
+  db.commit({ upsertPeople: [person("a", "Иванов", { birth: "1950-01-02", death: "2019-11-04" })] });
+  assert.equal(db.load().people[0].death, "2019-11-04");
+  db.commit({ upsertPeople: [person("a", "Иванов", { birth: "1950-01-02", death: "" })] });
+  assert.equal(db.load().people[0].death, "");
+});
+
+test("старая база без даты смерти (v1) открывается и получает новое поле", () => {
+  const { DatabaseSync } = require("node:sqlite");
+  const file = path.join(tmp(), "old.db");
+  const old = new DatabaseSync(file);
+  old.exec(`
+    CREATE TABLE people (id TEXT PRIMARY KEY, full_name TEXT NOT NULL, birth_date TEXT NOT NULL DEFAULT '',
+      description TEXT NOT NULL DEFAULT '', photo TEXT, x REAL NOT NULL DEFAULT 0, y REAL NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+    CREATE TABLE relations (parent_id TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+      child_id TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE, PRIMARY KEY (parent_id, child_id), CHECK (parent_id <> child_id));
+    INSERT INTO people (id, full_name, birth_date) VALUES ('a', 'Старый Человек', '1900-05-05');
+    PRAGMA user_version = 1;`);
+  old.close();
+  const db = openDb(file);
+  assert.deepEqual(db.load().people[0], { id: "a", name: "Старый Человек", birth: "1900-05-05", death: "", desc: "", photo: null, x: 0, y: 0 });
+  db.close();
+  assert.equal(openDb(file).load().people.length, 1); // повторное открытие не ломается
 });
