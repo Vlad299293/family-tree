@@ -28,6 +28,14 @@ function resolvePath(dir, name) {
   return path.join(dir, name);
 }
 
+function readDataUrl(dir, name) {
+  const file = resolvePath(dir, name);
+  if (!file || !fs.existsSync(file)) return null;
+  const ext = path.extname(file).slice(1);
+  const mime = ext === "jpg" ? "image/jpeg" : `image/${ext}`;
+  return `data:${mime};base64,${fs.readFileSync(file).toString("base64")}`;
+}
+
 // Удаляет файлы, на которые не ссылается ни одна карточка (например, после отмены загрузки).
 function cleanup(dir, used) {
   if (!fs.existsSync(dir)) return 0;
@@ -43,4 +51,4 @@ function cleanup(dir, used) {
   return n;
 }
 
-module.exports = { saveDataUrl, resolvePath, cleanup, isValidName };
+module.exports = { saveDataUrl, resolvePath, readDataUrl, cleanup, isValidName };

@@ -43,4 +43,16 @@ export const mockApi = {
   async savePhoto(dataUrl) {
     return { ok: true, url: dataUrl };
   },
+  async exportPhoto(url) {
+    return url;
+  },
+  async exportSvg(svg) {
+    const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "родовое-дерево.svg";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return { ok: true, pending: true };
+  },
 };

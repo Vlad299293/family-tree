@@ -5,7 +5,7 @@ import Card from "./components/Card.jsx";
 import Editor from "./components/Editor.jsx";
 import Flow from "./components/Flow.jsx";
 import { api } from "./api/index.js";
-import { W, MIN_K, MAX_K, clamp, heightOf, uid } from "./lib/constants.js";
+import { W, MIN_K, MAX_K, clamp, heightOf, uid, PAIRS, hash, lifespan } from "./lib/constants.js";
 import { wouldCycle, placeNew, diffState } from "./lib/graph.js";
 
 const VIEW_KEY = "family-tree-view";
@@ -267,6 +267,47 @@ export default function App() {
     );
   };
 
+  const exportTree = async () => {
+    if (!people.length) return say("Сначала добавьте человека в дерево");
+    const pad = 48;
+    const minX = Math.min(...people.map((p) => p.x)) - pad;
+    const minY = Math.min(...people.map((p) => p.y)) - pad;
+    const maxX = Math.max(...people.map((p) => p.x + W)) + pad;
+    const maxY = Math.max(...people.map((p) => p.y + heightOf(p))) + pad;
+    const esc = (s) => String(s ?? "").replace(/[&<>\"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const photos = await Promise.all(people.map(async (p) => {
+      if (!p.photo) return null;
+      try {
+        return await api.exportPhoto(p.photo);
+      } catch { return null; }
+    }));
+    const pathOf = (l) => {
+      const a = people.find((p) => p.id === l.p), b = people.find((p) => p.id === l.c);
+      if (!a || !b) return "";
+      const x1 = a.x + W / 2, y1 = a.y + heightOf(a), x2 = b.x + W / 2, y2 = b.y;
+      const d = Math.max(40, Math.abs(y2 - y1) * 0.45);
+      return `M${x1} ${y1} C${x1} ${y1 + d} ${x2} ${y2 - d} ${x2} ${y2}`;
+    };
+    const defs = people.map((p, i) => {
+      const [c1, c2] = PAIRS[hash(p.id) % PAIRS.length];
+      return `<linearGradient id="edge${i}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>${p.photo ? `<clipPath id="photo${i}"><rect x="${p.x + 12}" y="${p.y + 12}" width="152" height="152" rx="28"/></clipPath>` : ""}`;
+    }).join("");
+    const cards = people.map((p, i) => {
+      const h = heightOf(p), photo = photos[i], dates = lifespan(p), nameY = p.photo ? p.y + 184 : p.y + (dates ? 42 : 55);
+      const lines = (p.name || "").split(/\s+/);
+      const title = lines.length > 2 ? `${esc(lines.slice(0, 2).join(" "))}&#10;${esc(lines.slice(2).join(" "))}` : esc(p.name);
+      return `<g><rect x="${p.x}" y="${p.y}" width="${W}" height="${h}" rx="${p.photo ? 40 : 34}" fill="#080809" stroke="url(#edge${i})" stroke-width="2"/><rect x="${p.x + 2}" y="${p.y + 2}" width="${W - 4}" height="${h - 4}" rx="${p.photo ? 38 : 32}" fill="#0d0d10"/>${photo ? `<image href="${photo}" x="${p.x + 12}" y="${p.y + 12}" width="152" height="152" preserveAspectRatio="xMidYMid slice" clip-path="url(#photo${i})"/><path d="M${p.x + 18} ${p.y + 173}h140" stroke="#ffffff" stroke-opacity=".16"/>` : ""}<text x="${p.x + W / 2}" y="${nameY}" fill="#fff" font-family="-apple-system,Segoe UI,sans-serif" font-size="14" font-weight="600" text-anchor="middle"><tspan>${title.split("&#10;")[0]}</tspan>${title.includes("&#10;") ? `<tspan x="${p.x + W / 2}" dy="17">${title.split("&#10;")[1]}</tspan>` : ""}</text>${dates ? `<text x="${p.x + W / 2}" y="${p.y + h - 10}" fill="#b8b8c2" font-family="-apple-system,Segoe UI,sans-serif" font-size="11" text-anchor="middle">${esc(dates)}</text>` : ""}</g>`;
+    }).join("");
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${maxX - minX}" height="${maxY - minY}" viewBox="${minX} ${minY} ${maxX - minX} ${maxY - minY}"><defs>${defs}</defs><rect x="${minX}" y="${minY}" width="${maxX - minX}" height="${maxY - minY}" fill="#000"/>${links.map((l) => `<path d="${pathOf(l)}" fill="none" stroke="#a6a6b0" stroke-opacity=".8" stroke-width="1.5"/>`).join("")}${cards}</svg>`;
+    try {
+      const result = await api.exportSvg(svg);
+      if (result?.ok && !result.pending) say("Дерево выгружено в SVG");
+      else if (result?.error) say("Не удалось сохранить файл");
+    } catch {
+      say("Не удалось сохранить файл");
+    }
+  };
+
   // ---------- отрисовка ----------
   const editedPerson = editing && editing !== "new" ? people.find((p) => p.id === editing) : null;
   const byId = Object.fromEntries(people.map((p) => [p.id, p]));
@@ -348,6 +389,9 @@ export default function App() {
         </div>
         <Button onClick={() => setEditing("new")}>
           <span className="btn-plus">＋</span> Добавить человека
+        </Button>
+        <Button onClick={exportTree} aria-label="Выгрузить дерево в SVG" title="Выгрузить дерево в SVG">
+          <span className="btn-plus">↧</span> Выгрузить
         </Button>
         {selLink && (
           <Button

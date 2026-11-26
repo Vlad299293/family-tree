@@ -1,5 +1,6 @@
 "use strict";
-const { app, BrowserWindow, Menu, ipcMain, protocol, net, shell } = require("electron");
+const { app, BrowserWindow, Menu, ipcMain, protocol, net, shell, dialog } = require("electron");
+const fs = require("node:fs/promises");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { openDb } = require("./db.cjs");
@@ -49,6 +50,20 @@ function registerIpc() {
   });
   handle("tree:move", (list) => db.move(list));
   handle("photo:save", (dataUrl) => ({ ok: true, url: toUrl(photos.saveDataUrl(photosDir, dataUrl)) }));
+  handle("photo:export", (url) => photos.readDataUrl(photosDir, toName(url)));
+  handle("tree:exportSvg", async (svg) => {
+    if (typeof svg !== "string" || !svg.startsWith("<svg") || svg.length > 100 * 1024 * 1024) {
+      return { ok: false, error: "INVALID_SVG" };
+    }
+    const result = await dialog.showSaveDialog(win, {
+      title: "Выгрузить родовое дерево",
+      defaultPath: "родовое-дерево.svg",
+      filters: [{ name: "Изображение SVG", extensions: ["svg"] }],
+    });
+    if (result.canceled || !result.filePath) return { ok: false, canceled: true };
+    await fs.writeFile(result.filePath, svg, "utf8");
+    return { ok: true };
+  });
 }
 
 function createWindow() {

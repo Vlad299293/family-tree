@@ -7,4 +7,6 @@ contextBridge.exposeInMainWorld("treeApi", {
   commit: (ops) => ipcRenderer.invoke("tree:commit", ops),
   move: (list) => ipcRenderer.invoke("tree:move", list),
   savePhoto: (dataUrl) => ipcRenderer.invoke("photo:save", dataUrl),
+  exportPhoto: (url) => ipcRenderer.invoke("photo:export", url),
+  exportSvg: (svg) => ipcRenderer.invoke("tree:exportSvg", svg),
 });
